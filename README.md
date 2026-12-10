@@ -1,6 +1,6 @@
 # Sleep Debt and Short Sleep in First-Year College Students
 
-As college students, we often give up sleep to finish homework so we wanted to see how that relates to first-year students' grades and sleep habits.
+As college students, we often give up sleep to finish homework/study so we wanted to see how that relates to first-year students' grades and sleep habits.
 
 **Check out the dashboard:** https://niranjan-deshpande1.github.io/sleep-debt-dashboard/
 
