@@ -1,0 +1,760 @@
+---
+title: "Sleep Debt and Short Sleep in First-Year College Students Data Analysis and Dashboard"
+author: "Niranjan Deshpande, Shawn Sun, Brendon Kim"
+date: today
+format:
+  dashboard:
+    theme: flatly
+    embed-resources: true
+---
+
+# Introduction
+
+## Row {height="62%"}
+
+::: {.card title="Project Overview" width="65%"}
+
+
+
+Sleep debt builds up when a person gets less sleep than they need each night, which makes students who are going into their first year of college an easy place for it to start because of all the adjustments that people make, whether through a new schedule or living with other students. The CDC says that anyone who sleeps fewer than 7 hours in a 24-hour period as a short sleeper and found that 1/3 of US adults slept less than 7 hours in 2020. ([Pankowska et al., 2023](https://www.cdc.gov/pcd/issues/2023/22_0400.htm)) With short sleep linked to health problems like obesity, diabetes, heart disease, anxiety and depression, losing sleep day after day is a big problem. Alongside that, in a lab study by [Van Dongen et al. (2003)](https://pubmed.ncbi.nlm.nih.gov/12683469/), healthy adults who only got 4-6 hours in bed for two weeks did worse on attention and other tests each day even though they reported only a tiny difference in feeling. 
+
+
+
+We wanted to answer 3 big questions regarding sleep:
+
+1. **How does average nightly sleep duration relate to end-of-term GPA across the three universities in our data?**
+2. **Do students in groups averaging less than 7 hours of sleep have lower academic performance than groups who average 7 or more?**
+3. **How does average sleep duration relate to sleep quality, particularly the average time spent awake and sleep efficiency?**
+
+As college students ourselves, we know how easy it is to skimp on sleep when we have homework or other obligations, even more so in the first year when students are still learning how to balance it all. If it's true that less sleep does equal lower grades, it gives students a concrete reason to keep their sleep quality high and not cut it out. 
+
+
+:::
+
+::: {.card title="Sleep in the First Year" width="35%"}
+
+![An image of night time with bed indicating sleep](bedtime.webp)
+
+:::
+
+## Row {height="38%"}
+
+::: {.card title="The Data We Use"}
+
+Our first dataset is "Nightly sleep time and GPA in first-years" from the [CMU Department of Statistics & Data Science Data Repository](https://cmustatistics.github.io/data-repository/psychology/cmu-sleep.html), which holds the sleep averages and GPAs of first-year students at Carnegie Mellon, the University of Washington and Notre Dame. Our second dataset is the Fitbit sleep file from the [NetHealth project](https://sites.nd.edu/nethealth/) at the University of Notre Dame, where each row is one sleep period that a student's Fitbit recorded. Since neither dataset shares a student ID with the other, we joined them on five sleep categories that run from under 5 hours to more than 8 hours a night. 
+
+:::
+
+::: {.card title="Ethical Questions and Limitations"}
+
+Because both datasets hold health information about real students who agreed to wear a Fitbit and share their related sleep information, we worked with anonymous IDs and group averages. Some of our groups were small enough to raise privacy concerns so we ended up never describing them beyond their own group averages. Our data is also limited by how we ended up joining the two datasets. We matched groups by sleep category instead of matching the same students or ID. Because of this we can compare sleep categories across the two datasets without being able to say that any one student's sleep caused their grades. All of the students also volunteered at three selective universities, which means they may not sleep or study like first-year students at other schools.
+
+:::
+
+# Data Context
+
+## Row
+
+::: {.card title="Data Context: CMU Sleep and GPA (Dataset 1)"}
+
+**Where to find it:** [Nightly sleep time and GPA in first-years](https://cmustatistics.github.io/data-repository/psychology/cmu-sleep.html), CMU Department of Statistics & Data Science Data Repository.
+
+**Who created it:** J. David Creswell and his co-authors collected the data for their study in the *Proceedings of the National Academy of Sciences* ([Creswell et al., 2023](https://doi.org/10.1073/pnas.2209123120)), and Shunyi Zheng posted it to the repository in 2023.
+
+**The sample:** The dataset follows first-year students who wore a Fitbit for about a month early in their spring term, with each student's GPA coming from their university’s registrar. It combines five studies run at Carnegie Mellon in Pittsburgh (spring 2017 and spring 2018), the University of Washington in Seattle (spring 2018 and spring 2019) and the University of Notre Dame in Indiana (spring 2016). For the dataset, each of the 634 rows is one student with that student’s average nightly sleep in minutes alongside their GPA before and after the term. The main benefit of using this sample is that the sleep is measured accurately from the fitbit device and the grades come from official school records, meaning it’s highly likely that this data is trustworthy. One shortcoming is that there are only 3 schools, so it tells more about these schools than about every first year student.
+
+**Bigger picture:** This dataset lets us connect how much sleep time students got to the grades at the end of the term which is measurable.
+
+:::
+
+::: {.card title="Data Context: NetHealth Fitbit Sleep (Dataset 2)"}
+
+**Where to find it:** [NetHealth Project](https://sites.nd.edu/nethealth/), University of Notre Dame. The file we use is FitbitSleep(1-30-20).csv, whose codebook is on the project's [documentation page](https://sites.nd.edu/nethealth/documentation-2/).
+
+**Who created it:** The NetHealth Project at Notre Dame's Center for Network Science and Data ran the study with funding from the National Institutes of Health.
+
+**The sample:** NetHealth gave Fitbits to Notre Dame undergraduates who entered in fall 2015 and kept collecting information until they graduated in spring 2019. In the file, each row dictates one sleep period of a student’s sleep with key characteristics like the minutes the student spent asleep and awake alongside an efficiency score, which is the share of their time in bed that they spent asleep. Out of the 333,708 sleep periods from 622 students in the full file, we filtered the data down to the 35,237 nights recorded between Jan and Apr of 2016 so that students would be in the same term as the first dataset. The benefits of this sample of data is that it records sleep each night over a whole term, which gives us sleep quality info that dataset 1 doesn’t have. Its shortcoming however is that all the students come from the same university  and it doesn’t have any grades at the end of the term.
+
+
+**Bigger picture:** This dataset lets us ask whether the sleep groups that earn lower grades in Dataset 1 also have a worse sleep quality score, connecting to the idea of sleep debt.
+
+:::
+
+# Data Preparation {scrolling="true"}
+
+## Row
+
+::: {.card .flow title="Libraries and Loading the Data"}
+
+We load dplyr for wrangling, tidyr for reshaping, ggplot2 for graphs and plotly to make the graphs interactive. 
+
+```{r}
+#| echo: true
+#| warning: false
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(plotly)
+
+cmu_df <- read.csv("cmu-sleep.csv")
+nethealth_df <- read.csv("FitbitSleep(1-30-20).csv")
+```
+
+:::
+
+::: {.card .flow title="Lookup Tables"}
+
+Since Dataset 1 labels each university with a study number, we turn study numbers into what university the data comes from. The second table names the five sleep categories we join on and the third names the two groups we compare in Question 2.
+
+```{r}
+#| echo: true
+universities <- data.frame(
+  study = c(1, 2, 3, 4, 5),
+  university = c("Carnegie Mellon", "Washington", "Washington",
+                 "Notre Dame", "Carnegie Mellon")
+)
+
+sleep_levels <- data.frame(
+  sleep_level = c(0, 1, 2, 3, 4),
+  sleep_category = c("Less than 5 hours", "5 to 6 hours",
+                     "6 to 7 hours", "7 to 8 hours",
+                     "More than 8 hours")
+)
+
+sleep_groups <- data.frame(
+  short_sleep = c(TRUE, FALSE),
+  sleep_group = c("Under 7 hours", "7 hours or more")
+)
+```
+
+:::
+
+## Row
+
+::: {.card .flow title="Preparing Dataset 1"}
+
+Each student is categorized by their university and their sleep category. Adding up the four comparisons gives us a number from 0 to 4 for how many of the hour marks (5, 6, 7 and 8 hours) the student’s average sleep reaches, which lets us turn it into a category. 
+
+```{r}
+#| echo: true
+cmu_small <- cmu_df |>
+  left_join(universities, join_by(study)) |>
+  mutate(sleep_level = (TotalSleepTime >= 300) +
+           (TotalSleepTime >= 360) +
+           (TotalSleepTime >= 420) +
+           (TotalSleepTime >= 480)) |>
+  left_join(sleep_levels, join_by(sleep_level)) |>
+  select(university, sleep_category, TotalSleepTime,
+         term_gpa, cum_gpa)
+```
+
+:::
+
+::: {.card .flow title="Preparing Dataset 2"}
+
+We keep the spring 2016 nights and have the longest sleep period on each day as that night’s sleep data because the shorter periods would likely be naps. We ended up removing students with fewer than 10 nights because there isn’t enough sample size to have that be accurate(for example, they might have had a final just before, causing their 10 days to be inaccurate in reflecting data).
+
+```{r}
+#| echo: true
+nethealth_nights <- nethealth_df |>
+  filter(dataDate >= "2016-01-01" & dataDate <= "2016-04-30") |>
+  group_by(egoid, dataDate) |>
+  summarize(
+    main_sleep = max(minsasleep),
+    minutes_awake = sum(minsawake),
+    efficiency = mean(Efficiency),
+    .groups = "drop"
+  )
+
+nethealth_students <- nethealth_nights |>
+  group_by(egoid) |>
+  summarize(
+    nights = n(),
+    avg_sleep = mean(main_sleep),
+    avg_awake = mean(minutes_awake),
+    avg_efficiency = mean(efficiency),
+    .groups = "drop"
+  ) |>
+  filter(nights >= 10) |>
+  mutate(sleep_level = (avg_sleep >= 300) +
+           (avg_sleep >= 360) +
+           (avg_sleep >= 420) +
+           (avg_sleep >= 480)) |>
+  left_join(sleep_levels, join_by(sleep_level))
+```
+
+:::
+
+## Row
+
+::: {.card .flow title="Averaging and Joining"}
+
+Dataset 1 is averaged by what university they attend and sleep category score while Dataset 2 is averaged by the sleep category score alone because all of its students attend Notre Dame. The join then puts each dataset 1 group who slept the same hours as the NetHealth together giving us our merged dataset.
+
+```{r}
+#| echo: true
+cmu_summary <- cmu_small |>
+  group_by(university, sleep_category) |>
+  summarize(
+    students_cmu = n(),
+    avg_sleep_hours = round(mean(TotalSleepTime) / 60, 2),
+    avg_term_gpa = round(mean(term_gpa), 2),
+    avg_cum_gpa = round(mean(cum_gpa), 2),
+    .groups = "drop"
+  )
+
+nethealth_summary <- nethealth_students |>
+  group_by(sleep_category) |>
+  summarize(
+    students_nethealth = n(),
+    avg_sleep_hours_nh = round(mean(avg_sleep) / 60, 2),
+    avg_minutes_awake = round(mean(avg_awake), 1),
+    avg_efficiency = round(mean(avg_efficiency), 3),
+    .groups = "drop"
+  )
+
+sleep_joined <- inner_join(cmu_summary, nethealth_summary,
+                           join_by(sleep_category))
+```
+
+:::
+
+::: {.card .flow title="Graph Subtitles and Captions"}
+
+Every graph in our dashboard needs a title, subtitle and source caption, but ggplotly() drops ggplot's subtitle and caption when it makes a graph interactive. We write each subtitle into the title on a smaller second line, and this function adds the source caption under each interactive graph and makes room above the plot for the subtitle so we do not have to repeat the same plotly code five times. The caption normally sits under the bottom right corner, and the optional x and y arguments let us move it under the legend on the replay graph, where the play button and slider take up the space below.
+
+```{r}
+#| echo: true
+add_caption <- function(plot, caption_text, x = 1, y = -0.2,
+                        x_anchor = "right") {
+  plot |>
+    add_annotations(
+      text = caption_text,
+      x = x, y = y,
+      xref = "paper", yref = "paper",
+      xanchor = x_anchor, yanchor = "top",
+      showarrow = FALSE,
+      font = list(size = 11, color = "gray")
+    ) |>
+    layout(margin = list(t = 90, b = 110))
+}
+```
+
+:::
+
+# Sleep and GPA {scrolling="true"}
+
+## Row
+
+::: {.card .flow title="Removing Small Groups"}
+
+Two of the groups in the joined data have less than 5 students in Dataset 1 so we filtered out those groups before graphing the data and keep the 13 groups that remain to make it the most accurate representation.
+
+
+```{r}
+#| echo: true
+sleep_clean <- sleep_joined |>
+  filter(students_cmu >= 5)
+```
+
+:::
+
+## Row
+
+::: {.card .flow title="Average Sleep and End-of-Term GPA" width="60%"}
+
+```{r}
+#| echo: true
+#| warning: false
+#| fig-alt: "Scatter plot of average nightly sleep in hours against average end-of-term GPA for 13 groups of first-year students, colored by university. Within each university, GPA rises from the 5 to 6 hour group to the 7 to 8 hour group, and the Notre Dame points sit highest."
+q1_plot <- ggplot(data = sleep_clean) +
+  geom_point(
+    mapping = aes(
+      x = avg_sleep_hours,
+      y = avg_term_gpa,
+      color = university,
+      text = paste(university, "<br>", sleep_category, "<br>",
+                   students_cmu, "students<br>GPA:", avg_term_gpa)
+    ),
+    size = 3
+  ) +
+  labs(
+    title = paste0("Average Sleep and End-of-Term GPA by University",
+                   "<br><sup>Within each school, 7 to 8 hour groups beat 5 to 6 hour groups</sup>"),
+    x = "Average Nightly Sleep (Hours)",
+    y = "Average End-of-Term GPA",
+    color = "University"
+  )
+
+ggplotly(q1_plot, tooltip = "text") |>
+  add_caption("Source: CMU Nightly Sleep and GPA data (Creswell et al., 2023)")
+```
+
+:::
+
+::: {.card .flow title="What the Graph Shows" width="40%"}
+
+We first used a scatter plot to compare the relationship between average sleep and GPA. We also colored the dots by university which helps make the data more clear and visible for users and to find correlations/differences between each school. When you hover over a point, it also shows the sleep category and how many students are in that category.
+
+
+We found that in each university, the group that slept 7-8 hours did end up finishing the term with a higher average GPA than the group that slept 5 to 6 hours. The benefit from sleeping and gpa correlation mostly fell off after 6 hours since the 6-7 and 7-8 hour groups barely had a difference. 
+
+The university a student attended matters more than you might think alongside how much sleep the students got. For example, Notre Dame’s students had the highest GPA in each category, where the 5-6 hour group from Notre Dame averaged the same GPA as UW students who slept 7-8 hours. There is a very big outlier in the 6 UW students who slept under 5 hours, where their average GPA was 2.72. The seven Notre Dame students did better than other schools. With small groups, there is a possibility that the group can land anywhere from low to high GPA.
+
+
+
+:::
+
+## Row
+
+::: {.card .flow title="How Long Each Student Slept" width="60%"}
+
+```{r}
+#| echo: true
+#| warning: false
+#| fig-alt: "Stacked histogram of average nightly sleep for all 634 first-year students in Dataset 1, colored by university, with a dashed line at 7 hours. Most students fall between 6 and 7.5 hours, about two thirds sit left of the 7 hour line, and only a few students fall below 5 hours or above 8 hours."
+q1_hist <- ggplot(data = cmu_small) +
+  geom_histogram(
+    mapping = aes(x = TotalSleepTime / 60, fill = university),
+    binwidth = 0.25
+  ) +
+  geom_vline(xintercept = 7, linetype = "dashed", color = "gray40") +
+  labs(
+    title = paste0("How Long Each Student Slept",
+                   "<br><sup>About two thirds of students averaged under 7 hours a night</sup>"),
+    x = "Average Nightly Sleep (Hours)",
+    y = "Number of Students",
+    fill = "University"
+  )
+
+ggplotly(q1_hist) |>
+  add_caption("Source: CMU Nightly Sleep and GPA data (Creswell et al., 2023)")
+```
+
+:::
+
+::: {.card .flow title="What the Histogram Shows" width="40%"}
+
+When we showed our dashboard to other teams in lab, the team AA-2 told us our scatter plot would mean more with more data points and suggested adding a histogram. The scatter plot only shows 13 group averages, so this histogram counts all 634 students in Dataset 1 by how long they slept on average. About two thirds of them averaged under 7 hours, with most students falling between 6 and 7.5 hours a night.
+
+The histogram also shows how small the groups at both ends of the scatter plot are. Only 24 students averaged under 5 hours and only 29 averaged 8 hours or more, which is why those groups can land far from the pattern. Stacking the bars by university shows that Washington students slept a little longer than students at the other two schools, with 59% of them under 7 hours compared to about three quarters at Carnegie Mellon and Notre Dame.
+
+:::
+
+# Short Sleep {scrolling="true"}
+
+## Row
+
+::: {.card .flow title="Marking Short-Sleep Groups"}
+
+Our 7-hour cutoff comes from the CDC's definition of short sleep. This step marks each group as short sleep or not and gives the two groups readable names for the graph legend.
+
+```{r}
+#| echo: true
+sleep_clean <- sleep_clean |>
+  mutate(short_sleep = avg_sleep_hours < 7) |>
+  left_join(sleep_groups, join_by(short_sleep))
+```
+
+:::
+
+::: {.card .flow title="Weighting by Group Size"}
+
+Since there is so much variety in the groups range from 6 to 131 students, if you just take the plain average of the group GPA it would make a group of 6 students GPA has as much weight as the 131. As a result, we multiplied each group's GPA by its number of students before averaging so that every student counts equally.
+
+
+```{r}
+#| echo: true
+gpa_by_group <- sleep_clean |>
+  mutate(
+    before_points = avg_cum_gpa * students_cmu,
+    end_points = avg_term_gpa * students_cmu
+  ) |>
+  group_by(university, sleep_group) |>
+  summarize(
+    students = sum(students_cmu),
+    before_term = round(sum(before_points) / students, 2),
+    end_of_term = round(sum(end_points) / students, 2),
+    .groups = "drop"
+  )
+```
+
+:::
+
+::: {.card .flow title="Reshaping for the Graph"}
+
+We used pivot_longer() to combine the GPA before and at the end of the term into one column. This allowed us to make a line graph that shows how the two GPAs compare for each group. Also we used a small lookup table so that the labels on the graph could make it easier to understand.
+
+
+```{r}
+#| echo: true
+gpa_times <- data.frame(
+  gpa_type = c("before_term", "end_of_term"),
+  measured = c("Before term", "End of term")
+)
+
+gpa_long <- gpa_by_group |>
+  pivot_longer(!c(university, sleep_group, students),
+               names_to = "gpa_type",
+               values_to = "gpa") |>
+  left_join(gpa_times, join_by(gpa_type))
+```
+
+:::
+
+## Row
+
+::: {.card .flow title="GPA Before and After the Term by Sleep Group" width="60%"}
+
+```{r}
+#| echo: true
+#| warning: false
+#| fig-alt: "This line graph compares the average GPA before and during the term for students at each university. Students are divided into two groups: those who sleep less than 7 hours and those who sleep 7 hours or more. At all three universities, students who slept less than 7 hours had lower average GPAs at both points."
+q2_plot <- ggplot(data = gpa_long) +
+  geom_line(
+    mapping = aes(x = measured, y = gpa,
+                  color = sleep_group, group = sleep_group)
+  ) +
+  geom_point(
+    mapping = aes(x = measured, y = gpa, color = sleep_group,
+                  text = paste(sleep_group, "<br>", students,
+                               "students<br>GPA:", gpa)),
+    size = 3
+  ) +
+  facet_wrap(~university) +
+  labs(
+    title = paste0("Average GPA Before and After the Term",
+                   "<br><sup>Short-sleep groups trailed at every school, mostly before the term began</sup>"),
+    x = "When GPA Was Measured",
+    y = "Average GPA (Weighted by Students)",
+    color = "Group's Average Sleep"
+  )
+
+ggplotly(q2_plot, tooltip = "text") |>
+  add_caption("Source: CMU Nightly Sleep and GPA data (Creswell et al., 2023)")
+```
+
+:::
+
+::: {.card .flow title="What the Graph Shows" width="40%"}
+
+We used a line graph split by university because the question is about a change from before the term to the end of the term. Connecting the two points with a line makes that change easy to follow for each group.
+
+The short-sleep groups had lower GPAs at all three universities, both when the term started and when it ended. Across all of the students, those in short-sleep groups finished the term with an average GPA of 3.42 compared to 3.52 for the rest. That gap is smaller than the one in our second deliverable because we now weigh the students. The plain average of group GPAs we used before let the small under 5 hour groups pull the short sleep side down.
+
+The more surprising result is that most of the gap was present there before the term actually started, when short sleepers averaged around 3.44 and the rest averaged around 3.51. During the term, at Carnegie Mellon the gap became slightly smaller but at Notre Dame and Washington it increased a little bit. This basically suggests that students who slept less were already performing slightly worse academically before their sleep was ever measured, meaning that sleep alone may not be the only reason for difference in GPA.
+
+:::
+
+# Sleep Quality {scrolling="true"}
+
+## Row
+
+::: {.card .flow title="One Row per Sleep Category"}
+
+The NetHealth columns repeat for every single university in the joined data because Dataset 2 only has one average per sleep category. Using distinct() collapses them to one row per category so that each category is drawn only once.
+
+```{r}
+#| echo: true
+nethealth_categories <- sleep_clean |>
+  distinct(sleep_category, students_nethealth, avg_sleep_hours_nh,
+           avg_minutes_awake, avg_efficiency)
+```
+
+:::
+
+::: {.card .flow title="Turning Dates into Dates"}
+
+We used as.Date() to change the dataDate column from text into actual dates. We also used a small lookup table to divide NetHealth students into three groups based on their average sleep time. This allows us to calculate and compare the average minutes spent awake each night for each group throughout the term.
+
+```{r}
+#| echo: true
+quality_groups <- data.frame(
+  sleep_level = c(0, 1, 2, 3, 4),
+  quality_group = c("Under 5 hours", "5 to 7 hours", "5 to 7 hours",
+                    "7 hours or more", "7 hours or more")
+)
+
+student_groups <- nethealth_students |>
+  left_join(quality_groups, join_by(sleep_level)) |>
+  select(egoid, quality_group)
+
+nightly_awake <- nethealth_nights |>
+  mutate(night = as.Date(dataDate)) |>
+  inner_join(student_groups, join_by(egoid)) |>
+  group_by(night, quality_group) |>
+  summarize(
+    students = n(),
+    avg_minutes_awake = round(mean(minutes_awake), 1),
+    .groups = "drop"
+  )
+```
+
+:::
+
+## Row
+
+::: {.card .flow title="Minutes Awake by Sleep Category"}
+
+```{r}
+#| echo: true
+#| warning: false
+#| fig-alt: "This bar chart shows the average minutes students spent awake each night across five different sleep groups. The colors of the bars represent sleep efficiency. Students who slept less than 5 hours spent about 93 minutes awake and had the lowest sleep efficiency. The other four groups spent around 20 to 26 minutes awake each night."
+q3_bar <- ggplot(data = nethealth_categories) +
+  geom_col(
+    mapping = aes(
+      x = avg_sleep_hours_nh,
+      y = avg_minutes_awake,
+      fill = avg_efficiency,
+      text = paste(sleep_category, "<br>", students_nethealth,
+                   "students<br>Minutes awake:", avg_minutes_awake,
+                   "<br>Efficiency:", avg_efficiency)
+    )
+  ) +
+  labs(
+    title = paste0("Average Minutes Awake per Night",
+                   "<br><sup>Only students averaging under 5 hours spent far more time awake</sup>"),
+    x = "Average Nightly Sleep (Hours)",
+    y = "Average Minutes Awake per Night",
+    fill = "Sleep Efficiency"
+  )
+
+ggplotly(q3_bar, tooltip = "text") |>
+  add_caption("Source: NetHealth Fitbit sleep data, University of Notre Dame")
+```
+
+:::
+
+::: {.card .flow title="Minutes Awake Across Spring 2016"}
+
+```{r}
+#| echo: true
+#| fig-alt: "This line graph shows the average minutes students spent awake each night from January to April of 2016. Students are divided into three groups based on how much they slept: less than 5 hours, 5 to 7 hours, and 7 hours or more. Students who slept less than 5 hours spent much more time awake each night, while the other two groups had similar results of around 25 minutes."
+q3_line <- ggplot(data = nightly_awake) +
+  geom_line(
+    mapping = aes(x = night, y = avg_minutes_awake,
+                  color = quality_group)
+  ) +
+  labs(
+    title = paste0("Minutes Awake Each Night, January to April 2016",
+                   "<br><sup>The under-5-hour group was awake longest on every night</sup>"),
+    x = "Night",
+    y = "Average Minutes Awake",
+    color = "Student's Average Sleep"
+  )
+
+ggplotly(q3_line) |>
+  add_caption("Source: NetHealth Fitbit sleep data, University of Notre Dame")
+```
+
+:::
+
+## Row
+
+::: {.card .flow title="What the Graphs Show"}
+
+We used a bar chart for the sleep categories since each bar is one category's average. Shading the bars by efficiency puts both quality measures on one graph. Students who averaged 5 hours or more spent about 20 to 26 minutes awake at night with efficiency near 0.95, no matter how long they slept. The 18 students who were under 5 hours spent about 93 minutes awake with efficiency near 0.76, which makes their bar the main outlier in our data. Half of those 18 students averaged more than two hours awake a night while the other half looked like everyone else, which means a few students with very broken sleep have made the whole category look worse.
+
+To create the line graph we used as.Date() to change the dataDate column into actual dates. The ggplot would treat all 121 dates as separate categories instead of showing them in order by month if it didn’t change. Shown in the graph, the students who slept less than around 5 hours spent more time awake each night from January to April. Instead of happening in certain weeks, their sleep problems gradually continued throughout the term. Students who slept 5 to 7 hours and those who slept 7 hours or more had similar results. The under 5 hour group also had more changes in their average minutes awake because only 6 to 15 students recorded their sleep each night.
+
+:::
+
+# Semester Replay {scrolling="true"}
+
+## Row
+
+::: {.card .flow title="Weekly Sleep for Each Student"}
+
+Our line graph on the Sleep Quality page averages students together, which hides how each person's sleep moved during the term. To see individual students, we average each NetHealth student's sleep by week. Subtracting January 1 from each night and dividing by 7 gives a week number, which only works because as.Date() already turned dataDate into real dates. We keep a student's week only when it has at least 3 recorded nights so that one odd night cannot stand in for a whole week.
+
+```{r}
+#| echo: true
+weekly_sleep <- nethealth_nights |>
+  mutate(night = as.Date(dataDate),
+         week = as.numeric(night - as.Date("2016-01-01")) %/% 7 + 1) |>
+  filter(week <= 17) |>
+  inner_join(student_groups, join_by(egoid)) |>
+  group_by(egoid, quality_group, week) |>
+  summarize(
+    nights = n(),
+    hours_asleep = round(mean(main_sleep) / 60, 2),
+    minutes_awake = round(mean(minutes_awake), 1),
+    .groups = "drop"
+  ) |>
+  filter(nights >= 3)
+```
+
+:::
+
+::: {.card .flow title="Labeling Each Week"}
+
+For each week we find the share of students who averaged under 7 hours and write it into a label that changes as the animation plays. The label also names the date each week starts so viewers can match every frame to the calendar.
+
+```{r}
+#| echo: true
+week_labels <- weekly_sleep |>
+  group_by(week) |>
+  summarize(
+    students = n(),
+    pct_short = round(mean(hours_asleep < 7) * 100),
+    .groups = "drop"
+  ) |>
+  mutate(
+    week_start = as.Date("2016-01-01") + (week - 1) * 7,
+    label = paste0("Week of ", format(week_start, "%b %d"), ": ",
+                   pct_short, "% of students under 7 hours")
+  )
+```
+
+:::
+
+## Row
+
+::: {.card .flow title="Replay the Spring 2016 Semester" width="62%"}
+
+```{r}
+#| echo: true
+#| warning: false
+#| fig-width: 10
+#| fig-height: 6.5
+#| fig-alt: "Animated scatter plot where each dot is one NetHealth student's average for a week of spring 2016, with hours asleep on the x axis, minutes awake on the y axis and a dashed line at 7 hours. Pressing play steps through 17 weeks from January to April. The dots sit mostly right of the 7 hour line in the first week of January, slide left once classes start, jump back right during the week of March 4 and the week of Easter, and sit furthest left in the week of April 15."
+replay_plot <- ggplot() +
+  geom_vline(xintercept = 7, linetype = "dashed", color = "gray40") +
+  geom_point(
+    data = weekly_sleep,
+    mapping = aes(
+      x = hours_asleep,
+      y = minutes_awake,
+      color = quality_group,
+      frame = week,
+      ids = egoid,
+      text = paste(quality_group, "student<br>Week", week,
+                   "<br>Hours asleep:", hours_asleep,
+                   "<br>Minutes awake:", minutes_awake)
+    ),
+    alpha = 0.55,
+    size = 2
+  ) +
+  geom_text(
+    data = week_labels,
+    mapping = aes(x = 7, y = 192, label = label, frame = week),
+    size = 4.5
+  ) +
+  scale_color_manual(values = c("Under 5 hours" = "#d7301f",
+                                "5 to 7 hours" = "#fc8d59",
+                                "7 hours or more" = "#2b8cbe")) +
+  coord_cartesian(xlim = c(3, 11), ylim = c(0, 200)) +
+  labs(
+    title = paste0("Every NetHealth Student, Week by Week",
+                   "<br><sup>Sleep drops once classes start and recovers during breaks</sup>"),
+    x = "Average Hours Asleep That Week",
+    y = "Average Minutes Awake per Night",
+    color = "Student's Semester Average"
+  )
+
+ggplotly(replay_plot, tooltip = "text") |>
+  animation_opts(frame = 1000, transition = 700, redraw = FALSE) |>
+  animation_slider(currentvalue = list(prefix = "Week ")) |>
+  animation_button(label = "Play the semester") |>
+  add_caption("Source: NetHealth Fitbit sleep data,<br>University of Notre Dame",
+              x = 1.02, y = 0.4, x_anchor = "left")
+```
+
+:::
+
+::: {.card .flow title="How to Use the Replay" width="38%"}
+
+Press **Play the semester** to watch every NetHealth student move week by week from January through April, or drag the slider to jump to a single week. Each dot is one student's average for that week, so a dot moving left means that student slept less than the week before. Hovering over a dot shows its numbers. Clicking a group in the legend hides it, and double-clicking a group shows only that group.
+
+We chose an animation because a still graph of all 17 weeks would stack thousands of dots on top of each other. Splitting it into 17 small graphs would avoid that but make the change from one week to the next hard to see. Keeping each student as the same dot from frame to frame lets the whole cloud slide left or right as the term goes on, which none of the static graphs we learned in class could show.
+
+:::
+
+## Row
+
+::: {.card .flow title="What the Replay Shows"}
+
+During the first week of January, before classes started on January 12 ([Notre Dame, 2016](https://science.nd.edu/events/2016/01/12/34102-first-day-of-class-3-2/)), most of the dots sit to the right of the 7-hour line. Once classes begin the cloud slides left and mostly stays there, with roughly two thirds to four fifths of students averaging under 7 hours in a typical week from mid-January through April. The cloud jumps back to the right for the week starting March 4, which is when Notre Dame usually holds its spring mid-term break, and again for the week of Easter at the end of March. The lowest point comes in the week of April 15 near the end of the term, when 81% of students averaged under 7 hours.
+
+This pattern adds to our answer for the third question. Short sleep among these students rises and falls with the school calendar, getting better during breaks and worse as the term goes on. The under-5-hour students stay high on the graph in almost every frame, which matches what the Sleep Quality page found about their broken sleep lasting the whole term.
+
+:::
+
+## Row
+
+::: {.card .flow title="Coding Notes"}
+
+Most of the tools we used in our dashboard were covered in our class lectures and readings. We learned about as.Date() in Lecture 16, which helped us work with dates. In Lecture 14, we learned about ggplotly() and custom tooltips to make our graphs interactive. We also used pivot_longer() from Lecture 13 to organize our data and fig-alt from Lecture 17 to add descriptions to our graphs.
+
+The only tools we used outside of our lecture slides were scrolling="true" and the .flow class, which we learned from the Quarto dashboard documentation mentioned in Lecture 13. We used scrolling="true" to allow pages with code to scroll, while .flow helped the cards adjust to fit their content. These were useful because some of our text and code were getting cut off when the dashboard tried to fit everything onto one screen. We learned how to use both by reading the Quarto dashboard layout documentation.
+
+The Semester Replay page also uses tools from outside class. The frame aesthetic tells ggplotly() which column decides each step of the animation, and ids tells it which dots belong to the same student so each dot glides to its new spot instead of disappearing and reappearing. The plotly functions animation_opts(), animation_slider() and animation_button() set the speed of the animation, label the slider with the week number and rename the play button. We also used coord_cartesian() to zoom in on where almost every student falls without deleting the few extreme weeks, geom_vline() to draw the 7-hour line, scale_color_manual() to color the groups from red for the shortest sleepers to blue for the longest and format() to write each week's start date as a short month and day. The tools from class could only make a graph that stays still, so none of them could step through the weeks of the term. We learned these tools from the animation chapter of Carson Sievert's [Interactive web-based data visualization with R, plotly, and shiny](https://plotly-r.com/animating-views.html) and from the ggplot2 documentation.
+
+Since ggplotly() drops ggplot subtitles and captions, we wrote a small function called add_caption() using what Lecture 12 taught about functions. Inside it, plotly's add_annotations() places the source caption under each graph and layout() adds room above the plot for the subtitle and below it for the caption. We put each subtitle on a smaller second line of the title with the HTML tags `<br>` and `<sup>`, which plotly reads when it draws the title. We learned both from the annotations section of the plotly R documentation.
+
+:::
+
+# Conclusion
+
+## Row {height="60%"}
+
+::: {.card title="Three Takeaways"}
+
+Our first takeaway answers our first question. From all three universities, students that slept around 7 to 8 hours had higher average GPAs than the students who only slept around 5 to 6 hours. However, the difference in GPA grew smaller after students reached at least 6 hours of sleep. Also we noticed that the location of where university students attended also made a difference. For example, Notre Dame students who slept less than 7 hours had around similar or higher GPAs compared to Washington students who slept 7 to 8 hours.
+
+Our second takeaway answers our second question. Short sleep groups had GPAs about a tenth of a grade point lower once every student is counted equally, with most of that gap already present before the term began. Students who sleep under 7 hours may have been slightly behind for reasons that started before the month their sleep was recorded.
+
+Our third takeaway answers the third question. For most students, sleeping longer or shorter barely changed how long they stay awake or how efficiently they slept. Students averaging 5 to 7 hours were awake about as long each night as students averaging 7 hours or more for the whole spring term. The exception was the students who averaged under 5 hours, where a handful of students with very broken sleep spent far more time awake every night we looked at.
+
+:::
+
+::: {.card title="Is Our Estimate Too High or Too Low?"}
+
+We believe our analysis may overestimate how much sleep affects students' grades. This is because students who slept less already had lower GPAs before the term started, meaning other factors could have affected their academic performance. Things like stress, workload, and the number of classes students take could also play a role. At the same time, our data might underestimate how much sleep debt differs between students. Since our data only includes students who volunteered to wear Fitbits at three selective universities, it may not represent all college students, especially those with busier or less consistent schedules. Also, measuring average sleep for only one month does not show how sleep debt might build up over a longer period.
+
+:::
+
+## Row {height="40%"}
+
+::: {.card title="Future Directions"}
+
+To gain a better answer for our research question in the future, we want to use a dataset that can track both the students’ sleep each night and their grades. This would help us understand how the sleep debt builds up throughout the term and whether it relates to changes in GPA. Also we want to include information like students’ course loads and work hours to see if their busy schedules can affect their sleep and academic performance. Furthermore, including all the students from community colleges and other universities would help us get the overall understanding of how sleep affects first year students at college in general.
+
+:::
+
+::: {.card title="Answering Our Big Picture Questions"}
+
+Taken together, our results suggest that sleep and grades move together for first-year students but less strongly than we expected at first. Sleeping at least 6 to 7 hours goes along with better grades and normal sleep quality. The biggest problems show up in the small groups of students sleeping under 5 hours. Our Semester Replay adds that short sleep followed the school calendar, getting worse once classes started and better during breaks.
+
+:::
+
+# Group Information
+
+## Row {height="25%"}
+
+::: {.card title="Our Group"}
+
+Our group studies sleep debt and short sleep (which we define as under 7 hours a night) in first-year college students and meets in the Tuesday 10:30 to 11:20 lab section with our TA, Aaruksha Dahiya.
+
+:::
+
+## Row {height="75%"}
+
+::: {.card title="Niranjan Deshpande"}
+
+Niranjan Deshpande (The Information School, University of Washington; ndeshp3@uw.edu) came to this topic because of both his interest in neuroscience which he is considering studying alongside informatics, as well as his personal experience with sleep debt affecting his cognitive faculty. Within informatics he hopes to work in robotics, AI, or BCI most likely.
+
+:::
+
+::: {.card title="Shawn Sun"}
+
+Shawn Sun (The Information School, University of Washington; ssun08@uw.edu) is interested in how sleep quality is affected by things we do frequently whether from using our devices late at night "doomscrolling" or staying up past the regular bedtime (which is set by our natural body's circadian rhythm). In Informatics he hopes to go into software engineering.
+
+:::
+
+::: {.card title="Brendon Kim"}
+
+Brendon Kim (The Information School, University of Washington; bmk32@uw.edu) came to this topic through his interest in business which he is also considering studying alongside informatics. In informatics he is aiming to take courses that help him make apps or websites so that he can hopefully start up his own business some day.
+
+:::
+

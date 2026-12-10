@@ -1,0 +1,353 @@
+---
+title: "Sleep Debt and Short Sleep (Sleep Dataset Joins)"
+author: "Niranjan Deshpande, Shawn Sun, Brendon Kim"
+date: today
+format:
+  html:
+    embed-resources: true
+    theme: default
+---
+
+## Section I: Dataset 1 (CMU Sleep and GPA)
+
+### Libraries
+
+```{r}
+#| warning: false
+library("dplyr")
+library("ggplot2")
+```
+
+### Data Source
+
+Our first dataset titled ‘Nightly Sleep Time and GPA in First-years’ can be found on the CMU Department of Statistics & Data Science Data Repository [https://cmustatistics.github.io/data-repository/psychology/cmu-sleep.html] (Shunyi Zheng, July 2023) as cmu-sleep.csv. It was collected by J. David Creswell and colleagues and referenced within a paper published in the Proceedings of the National Academy of Sciences (Creswell et al., 2023). This is the same study referenced within the background research section of our proposal. Essentially, in five studies which were run in spring terms between 2016 and 2019, first-year students at CMU, UW, and the University of Notre Dame wore Fitbits for about a month along with their grades later supplied by the various universities’ registrars. We consider the source very reliable since it is a peer-reviewed study that names its researchers, universities and semesters and even measures sleep with a device and GPA with official records so it’s very thorough.
+
+
+
+### Data Meaning
+
+Each row basically corresponds to one first year student and includes which study they were in, their cohort, group, a couple demographic labels such as an underrepresented group label, gender, first gen status, etc. Also, the data includes the students’ average sleep duration, variance in bedtimes, midpoint of their sleep, proportion of days that are being tracked by the fitbit device, and daytime sleep. Then, it includes their pre and post term gpa along with the total course workload. As sleep debt was sort of the larger issue of interest in our proposal, we did consider short sleeping as our outcome variable heavily. Short sleeping is essentially defined by the CDC as merely sleeping less than 7 hours within 24 hours. In fact, 33.2% of US adults were identified as short sleepers in 2020 (Pankowska et al., 2023). Within this dataset we identify short sleepers as we have an average sleep duration per student for approx. one month of sleep and using that we can then observe how these short sleepers have performed in terms of their post term GPA in comparison to others. Since we only have monthly averaged data, short sleeping is still our primary outcome although we are unable to observe accumulative sleep debt from night to night. 
+
+### Data Join
+
+The only feature the two datasets share is average sleep per night since neither of the datasets has a student ID or demographic column that matches the other dataset. We’ll group students in both datasets into the same five sleep categories (from under 5 hours to more than 8 hours) and join on that category. Before joining however we have to turn this dataset's TotalSleepTime from minutes into those categories and replace the study numbers with the names of the universities so each university gets its own rows in the joined data to make it easy to scan.
+
+### Data Observations
+
+The file has 634 rows and 15 columns which are named subject_id (which read.csv() loads as X...subject_id for example), study, cohort, demo_race, demo_gender, demo_firstgen, bedtime_mssd, TotalSleepTime, midpoint_sleep, frac_nights_with_data, daytime_sleep, cum_gpa, term_gpa, term_units, and Zterm_units_ZofZ. The first row specifically describes a female first-year at CMU in Spring 2017 who slept an average of 432.2 minutes (which is about 7.2 hours) a night and finished the term with 3.38 GPA after she began it with a 3.00. Of the 634 students 147 of them come from Notre Dame and 208 from Carnegie Mellon's two studies and 279 from the University of Washington's two studies (with 428 of them averaging under 7 hours of sleep).
+
+```{r}
+cmu_df <- read.csv("cmu-sleep.csv")
+glimpse(cmu_df)
+```
+
+```{r}
+cmu_df |>
+  group_by(study) |>
+  summarize(students = n())
+
+cmu_df |>
+  filter(TotalSleepTime < 420) |>
+  nrow()
+```
+
+### Data Issues
+
+Although the sleep and GPA columns are complete, demo_race is unfortunately missing for 1 student and demo_gender is missing for 3, demo_firstgen for 4, and term_units for all 147 Notre Dame students. One student has a demo_firstgen value of 2 even though the variable is only supposed to be 0 or 1 and the averages for the 37 students whose Fitbits recorded fewer than half of their nights are less certain than everyone else's (since there’s a lot less data). 
+
+
+```{r}
+total_rows <- nrow(cmu_df)
+
+missing_values <- data.frame(
+  column = c("demo_race", "demo_gender", "demo_firstgen", "term_units"),
+  missing = c(
+    total_rows - nrow(filter(cmu_df, demo_race >= 0)),
+    total_rows - nrow(filter(cmu_df, demo_gender >= 0)),
+    total_rows - nrow(filter(cmu_df, demo_firstgen >= 0)),
+    total_rows - nrow(filter(cmu_df, term_units >= 0))
+  )
+)
+missing_values
+
+cmu_df |>
+  filter(demo_firstgen == 2) |>
+  nrow()
+
+cmu_df |>
+  filter(frac_nights_with_data < 0.5) |>
+  nrow()
+```
+
+However since the data is not affecting the Sleep and GPA variables we are relying on in this project, we can consider the data to be fairly reliable. The missing data in variable ‘term_units’ would cause an issue if we were to investigate course load, but in this instance we’d simply have to exclude students from Notre Dame.
+
+## Section II: Dataset 2 (NetHealth Fitbit Sleep)
+
+### Data Source
+
+Our group’s second dataset comes from NetHealth and is called the FitbitSleep1-30-20.csv (https://sites.nd.edu/nethealth/). NetHealth was a project at Notre Dame that studied how social networks can affect people’s health. This project was funded by the National Institutes of Health and it followed the undergrads students from the fall of 2015 to their graduation in spring of 2019. Each of these students were asked to use Fitbit to track their sleep. The information gathered from this data was uploaded into Fitbit’s servers and helped the researchers. With the students’ permissions, the researchers were able to share these data online through a website, were approved by the IRB protocols, and provided a codebook for each of the data files. Therefore, we believe that the dataset is a reliable source for our project
+
+### Data Meaning
+Each row in this dataset represents one sleep period that was recorded by a student's Fitbit. The data includes the student's anonymous ID and the date of their sleep. It also shows how much time the students spent in bed compared to how much they actually slept. Another important part of this dataset is sleep efficiency, which measures how much of their time in bed was spent sleeping. We believe that this dataset is useful for our project because it allows us to understand more about the students' sleeping habits. For example, we can look at how often students wake up during their sleep and how efficiently they sleep throughout the night. In our proposal, we also mentioned a study by Van Dongen et al. (2003), where 48 adults were given different amounts of sleep for 14 days. The researchers found that people who only slept for 4 or 6 hours performed worse on tests as time went on, even though they did not feel much sleepier. Since our datasets do not directly measure performance in the same way, we decided to compare the sleep categories from both datasets. We want to see whether students in the sleep groups with lower GPAs in Dataset 1 also have lower sleep efficiency or more interrupted sleep in Dataset 2.
+
+### Data Join
+
+To make our second dataset match with Dataset 1, we decided to only use the sleep records from January to April of 2016. We chose these months because they were during the students' first year of college, which is similar to the students in Dataset 1. One issue we noticed was that some students had more than one sleep record on the same date. Because of this, we decided to keep only the longest sleep period for each date since the shorter ones could have been naps. After doing this, we calculated the average sleep for each student and placed them into the same five sleep categories as Dataset 1. We then joined both datasets together based on their sleep categories.
+
+### Data Observations
+
+The NetHealth’ data results are 333708 rows from 622 different undergraduate students between July of 2015 to May of 2019. There are 10 columns in this dataset called, egoid, dataDate, timetobed, timeoutofbed, bedtimedur, minstofallasleep, minsafterwakeup, minsasleep, minsawake, and efficiency. Each of these columns provide different information about the students’ sleeping habits. For example, one of the data rows reports of a student who slept on July 28, 2015 spent 243 minutes in bed but was only asleep for 232 minutes. This means that the student’s sleep efficiency was around 0.95.
+
+```{r}
+nethealth_df <- read.csv("FitbitSleep(1-30-20).csv")
+glimpse(nethealth_df)
+```
+
+```{r}
+nethealth_df |>
+  summarize(students = n_distinct(egoid),
+            first_date = min(dataDate),
+            last_date = max(dataDate))
+```
+
+### Data Issues
+
+Although our group didn’t find any missing values with the dataset, we noticed that it had a few issues concerning the sleep records. For example, 17 of the sleep records were actually longer than 1000 minutes which is a very long time period that is unrealistic for someone sleeping for 1 night. We also found that some students had more than 1 sleep record in a single day. Because of this, we decided to only keep the ones that have longer sleep periods for each date since the shorter time periods could have been just naps. Another issue we came across was that many sleep periods had a sleep efficiency below 0.5. There were also 7,245 rows recorded before September of 2015, which was when the undergrads students just arrived at college. Also the file never mentioned what time zone the timetobed and timeoutofbed are in, so we just had to use the minute counts and not use the clock times. 
+
+```{r}
+#| warning: false
+nethealth_df |>
+  filter(minsasleep > 1000) |>
+  nrow()
+
+nethealth_df |>
+  group_by(egoid, dataDate) |>
+  summarize(periods = n()) |>
+  filter(periods > 1) |>
+  nrow()
+
+nethealth_df |>
+  filter(Efficiency < 0.5) |>
+  nrow()
+
+nethealth_df |>
+  filter(dataDate < "2015-09-01") |>
+  nrow()
+```
+
+The over long periods and the extra periods on each date have little effect on the joined data because none of these over long periods fall in the spring of 2016 nights we use and taking the longest period on each date keeps nap data out of the nightly averages. We still treat NetHealth as a reliable source for this project only because every student's average combines at least 10 nights, which means it keeps a few low efficiency periods from moving it too much.
+
+## Part 2: Joining the Data 
+### A few changes before the join
+
+- Our group replaced Dataset 1’s study number with the university names
+- We also only kept dataset 2” nights from January to April of 2016
+- Our group kept the longest sleep period record on each date in Dataset 2 as that night’s sleep
+- We have calculated the average sleep for each student in Dataset 2 and also removed the students who had fewer than 10 recorded nights.
+- We placed every single student in both of the datasets into one of the five sleep categories.
+- For Dataset 1, we calculated the average based on the university and sleep category, and with Dataset 2, we calculated the average by only sleeping category.
+- Our group also counted the students behind each average.
+
+### Lookup Tables
+
+```{r}
+universities <- data.frame(
+  study = c(1, 2, 3, 4, 5),
+  university = c("Carnegie Mellon", "Washington", "Washington",
+                 "Notre Dame", "Carnegie Mellon")
+)
+
+sleep_levels <- data.frame(
+  sleep_level = c(0, 1, 2, 3, 4),
+  sleep_category = c("Less than 5 hours", "5 to 6 hours", "6 to 7 hours",
+                     "7 to 8 hours", "More than 8 hours")
+)
+```
+
+### Preparing Dataset 1
+
+```{r}
+cmu_small <- cmu_df |>
+  left_join(universities, join_by(study)) |>
+  mutate(sleep_level = (TotalSleepTime >= 300) + (TotalSleepTime >= 360) +
+           (TotalSleepTime >= 420) + (TotalSleepTime >= 480)) |>
+  left_join(sleep_levels, join_by(sleep_level)) |>
+  select(university, sleep_category, TotalSleepTime, term_gpa, cum_gpa)
+```
+
+### Preparing Dataset 2
+
+```{r}
+#| warning: false
+nethealth_nights <- nethealth_df |>
+  filter(dataDate >= "2016-01-01" & dataDate <= "2016-04-30") |>
+  group_by(egoid, dataDate) |>
+  summarize(
+    main_sleep = max(minsasleep),
+    minutes_awake = sum(minsawake),
+    efficiency = mean(Efficiency)
+  )
+
+nethealth_students <- nethealth_nights |>
+  group_by(egoid) |>
+  summarize(
+    nights = n(),
+    avg_sleep = mean(main_sleep),
+    avg_awake = mean(minutes_awake),
+    avg_efficiency = mean(efficiency)
+  ) |>
+  filter(nights >= 10) |>
+  mutate(sleep_level = (avg_sleep >= 300) + (avg_sleep >= 360) +
+           (avg_sleep >= 420) + (avg_sleep >= 480)) |>
+  left_join(sleep_levels, join_by(sleep_level))
+```
+
+### Averaging Both Datasets
+
+```{r}
+#| warning: false
+cmu_summary <- cmu_small |>
+  group_by(university, sleep_category) |>
+  summarize(
+    students_cmu = n(),
+    avg_sleep_hours = round(mean(TotalSleepTime) / 60, 2),
+    avg_term_gpa = round(mean(term_gpa), 2),
+    avg_cum_gpa = round(mean(cum_gpa), 2)
+  )
+
+nethealth_summary <- nethealth_students |>
+  group_by(sleep_category) |>
+  summarize(
+    students_nethealth = n(),
+    avg_sleep_hours_nh = round(mean(avg_sleep) / 60, 2),
+    avg_minutes_awake = round(mean(avg_awake), 1),
+    avg_efficiency = round(mean(avg_efficiency), 3)
+  )
+```
+
+### The Join
+
+```{r}
+sleep_joined <- inner_join(cmu_summary, nethealth_summary,
+                           join_by(sleep_category))
+```
+
+```{r}
+glimpse(sleep_joined)
+```
+
+
+## Part 3: Data Documentation
+
+### The Joined Data
+
+The joined data has 15 total rows that give identifying factors like what university the data specifically is from alongside sleep efficiency or hours slept and 10 columns. Dataset 1 contains the columns from students_cmu through avg_cum_gpa, with the last four coming from Dataset 2 and repeating for every university in the same sleep category. The first row covers the 42 CMU students who slept 5 to 6 hours a night and finished the term with an average GPA of 3.21 right beside the 76 NetHealth students who also spent 5 to 6 hours a night who spent an average of 23.7 minutes awake each night.
+
+### Codebook and Key Variables
+
+For the information about each datasets’ columns, the github website that CMU stored the dataset on actually provides explanations for each column and its meaning right below the dataset itself in a table. ([https://cmustatistics.github.io/data-repository/psychology/cmu-sleep.html](https://cmustatistics.github.io/data-repository/psychology/cmu-sleep.html)). For the dataset from NetHealth they have a published codebook that describes all of the columns names and meanings too. (https://sites.nd.edu/nethealth/documentation-2/).
+
+One variable that we used the most was avg_sleep_hours because we wanted to see based on how ever many hours whether the gpa was affected. We looked at the sleep hours alongside the average GPA with avg_term_gpa so it would be obvious if there is a connection between the two. In Dataset 2 we use avg_minutes_awake and avg_efficiency to see how the sleep relates to other categories. The two count columns students_cmu and students_nethealth tell us how many students are behind each average.
+
+### Potential Biases and Human Rights Principles
+
+
+Potential biases that might occur is the fact that these are all university students who consented to this study or found it might be in a similar category, such as a specific group that would encounter harder coursework creating more bias towards using less time on sleeping to study or vice versa. When it comes to the 8 human principles, fairness and non-discrimination are limited in knowledge because we don’t know each person, reflecting privacy too. A group as small as Notre Dame’s students sleeping under 5 hours could highlight specific people or a particular group of people though. Both studies name their researchers, methods, and approval with participant consent helps accountability, transparency, and explainability as well as safety and security . When it comes to professional responsibility and human control of technology we are analyzing the data professionally and never using the data to judge or anything bad with it. Studying something important to us humans as sleep schedules and how it relates to success and academic performance perfectly matches the promotion of human values.
+
+
+## Section IV: Data Wrangling
+
+### Step 1: Removing Groups With Fewer Than 5 Students
+
+
+```{r}
+sleep_clean <- sleep_joined |>
+  filter(students_cmu >= 5)
+
+nrow(sleep_joined) - nrow(sleep_clean)
+nrow(sleep_clean)
+```
+
+### Step 2: New Categorical Column, short_sleep
+
+To apply our 7-hour cutoff to each group  we added short_sleep (which is TRUE for groups that average under 7 hours in Dataset 1 and FALSE for the rest.)
+
+```{r}
+sleep_clean <- sleep_clean |>
+  mutate(short_sleep = avg_sleep_hours < 7)
+
+sleep_clean |>
+  group_by(short_sleep) |>
+  summarize(groups = n())
+```
+
+### Step 3: Summary Dataframe
+
+We basically decided that we’d group by short_sleep and average the GPA columns from Dataset 1 and the sleep quality columns from Dataset 2 so that we can compare short-sleep groups with the rest on both datasets simultaneously. Within the first dataset we can see that across the nine short sleeper groups students had an average GPA of 3.31 compared to the 3.54 within the remaining four groups. Also, within the second dataset, those within the short sleeper category were awake for nearly double the amount of time compared to the non short sleepers (47.4 min vs 23.9 min). This is mainly because of those who sleep fewer than 5 hours.
+
+```{r}
+short_sleep_summary <- sleep_clean |>
+  group_by(short_sleep) |>
+  summarize(
+    groups = n(),
+    avg_term_gpa = round(mean(avg_term_gpa), 2),
+    avg_cum_gpa = round(mean(avg_cum_gpa), 2),
+    avg_minutes_awake = round(mean(avg_minutes_awake), 1),
+    avg_efficiency = round(mean(avg_efficiency), 3)
+  )
+
+short_sleep_summary
+```
+
+### Step 4: Graph
+
+We also decided to plot each group’s average sleep against its average end-of-term GPA so we could gauge whether the link remains between all three schools. The university of students was represented using different colors, and within each school, those that slept between 7-8 hours per night had higher grades than those who sleep between 5-6 hours. Furthermore, at Notre Dame, the mean GPA was the highest in all the categories that Notre Dame appeared in.
+
+```{r}
+ggplot(data = sleep_clean) +
+  geom_point(
+    mapping = aes(
+      x = avg_sleep_hours,
+      y = avg_term_gpa,
+      color = university
+    ),
+    size = 3
+  ) +
+  labs(
+    title = "Average Sleep and End-of-Term GPA by University and Sleep Category",
+    subtitle = "Each point is one group of first-year students",
+    caption = "Source: CMU S&DS Data Repository (Creswell et al., 2023)",
+    x = "Average Nightly Sleep (Hours)",
+    y = "Average End-of-Term GPA",
+    color = "University"
+  )
+```
+
+## Section V: Group Information
+
+### Topic, Lab Section, and TA
+
+Our group studies sleep debt and short sleep (which we quantify as under 7 hours a night) in college students and meets in the Tuesday 10:30 to 11:20 lab section with our TA (Aaruksha Dahiya).
+
+### Members
+
+Niranjan Deshpande (The Information School, University of Washington; ndeshp3@uw.edu) came to this topic because of both his interest in neuroscience which he is considering studying alongside informatics, as well as his personal experience with sleep debt affecting his cognitive faculty. Within informatics he hopes to work in robotics, AI, or BCI most likely.
+
+Shawn Sun (The Information School, University of Washington; ssun08@uw.edu) is interested in how sleep quality is affected by things we do frequently whether from using our devices late at night “doomscrolling” or staying up past the regular bedtime (which is set by our natural body’s circadian rhythm). He learned the tools used in our class to finish all of the assignments and work. In Informatics he hopes to go into software engineering.
+
+Brendon Kim (The Information School, University of Washington; bmk32@uw.edu) came to this topic through his interest in business which he is also considering studying alongside informatics. In informatics he is aiming to take courses that help him make apps or websites so that he can hopefully start up his own business some day.
+
+### References
+
+Creswell, J. D., Tumminia, M. J., Price, S., Sefidgar, Y., Cohen, S., Ren, Y., Brown, J., Dey, A. K., Dutcher, J. M., Villalba, D., Mankoff, J., Xu, X., Creswell, K., Doryab, A., Mattingly, S., Striegel, A., Hachen, D., Martinez, G., & Lovett, M. C. (2023). Nightly sleep duration predicts grade point average in the first year of college. *Proceedings of the National Academy of Sciences, 120*(8), e2209123120. [https://doi.org/10.1073/pnas.2209123120](https://doi.org/10.1073/pnas.2209123120)
+
+Fjeld, J., Achten, N., Hilligoss, H., Nagy, A., & Srikumar, M. (2020). *Principled Artificial Intelligence: Mapping Consensus in Ethical and Rights-based Approaches to Principles for AI.* Berkman Klein Center for Internet & Society. [https://ssrn.com/abstract=3518482](https://ssrn.com/abstract=3518482)
+
+Pankowska, M. M., Lu, H., Wheaton, A. G., Liu, Y., Lee, B., Greenlund, K. J., & Carlson, S. A. (2023). Prevalence and geographic patterns of self-reported short sleep duration among US adults, 2020. *Preventing Chronic Disease, 20*. [https://www.cdc.gov/pcd/issues/2023/22_0400.htm](https://www.cdc.gov/pcd/issues/2023/22_0400.htm)
+
+Van Dongen, H. P. A., Maislin, G., Mullington, J. M., & Dinges, D. F. (2003). The cumulative cost of additional wakefulness: Dose-response effects on neurobehavioral functions and sleep physiology from chronic sleep restriction and total sleep deprivation. *Sleep, 26*(2), 117-126. [https://pubmed.ncbi.nlm.nih.gov/12683469/](https://pubmed.ncbi.nlm.nih.gov/12683469/)
+
+### Coding Notes
+
+We ONLY employed tools from class lectures, activities, and readings including glimpse() from dplyr.
+
